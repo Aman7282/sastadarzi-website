@@ -1,3 +1,4 @@
+import SignupCaptcha from '../../../shared/SignupCaptcha';
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { UserAuthService } from '../../services/userAuthService';
@@ -88,6 +89,7 @@ export const UserRegister: React.FC = () => {
         }
     };
 
+    const [challenge, refresh] = useState(0);
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -127,7 +129,10 @@ export const UserRegister: React.FC = () => {
         setLoading(true);
 
         try {
+            const fields = new FormData(e.currentTarget as HTMLFormElement);
             await UserAuthService.register({
+                captchaId: String(fields.get('captchaId') || ''),
+                captchaAnswer: String(fields.get('captchaAnswer') || ''),
                 name: formData.name,
                 email: formData.email,
                 phone: formData.phone,
@@ -139,6 +144,7 @@ export const UserRegister: React.FC = () => {
                 state: { message: 'Registration successful! Please login.' },
             });
         } catch (err: any) {
+            refresh(n => n+1);
             // Check if it's a duplicate email error
             if (err.message && err.message.includes('already registered')) {
                 setFieldErrors(prev => ({ ...prev, email: err.message }));
@@ -307,7 +313,7 @@ export const UserRegister: React.FC = () => {
                                         ? 'border-green-300 bg-green-50'
                                         : 'border-gray-300'
                                     }`}
-                                placeholder="At least 6 characters"
+                                placeholder="At least 10 characters"
                                 minLength={6}
                             />
                             {touched.password && !fieldErrors.password && (
@@ -355,6 +361,7 @@ export const UserRegister: React.FC = () => {
                         )}
                     </div>
 
+                    <SignupCaptcha key={challenge} />
                     <button
                         type="submit"
                         disabled={loading}

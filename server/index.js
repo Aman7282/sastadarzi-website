@@ -1,3 +1,4 @@
+import { issueCaptcha } from './registration.js';
 import 'dotenv/config';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -42,8 +43,14 @@ app.use(helmet({
     },
   },
 }));
-const portalLimit = rateLimit({ windowMs: 900000, limit: 30,
-  skip: req => !['adminLogin','userLogin','userRegister','forgotPassword'].includes(req.query.action) });
+const tooMany = {success:false,error:'Too many attempts. Please wait and try again.'};
+const signupLimit = rateLimit({windowMs:900000,limit:10,message:tooMany});
+app.get('/app/signup-captcha', rateLimit({windowMs:900000,limit:40,message:tooMany}), issueCaptcha);
+app.post('/api/auth/register', signupLimit);
+app.all('/app/api', (req,res,next) => String(req.query.action)==='userRegister'
+  ? signupLimit(req,res,next) : next());
+const portalLimit = rateLimit({ windowMs: 900000, limit: 15, message:tooMany,
+  skip: req => !['adminLogin','userLogin','userRegister','forgotPassword'].includes(String(req.query.action)) });
 app.get('/app/backend/api.php', (req, res, next) => {
   if (req.query.action !== 'getImage') return next();
   res.type('svg').send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400"><rect width="320" height="400" fill="#f7f4ef"/><text x="160" y="200" text-anchor="middle" font-family="sans-serif" fill="#635c52">Original image unavailable</text></svg>');

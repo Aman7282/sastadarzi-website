@@ -10,9 +10,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: "/app/",
     plugins: [react()],
+    resolve: { dedupe: ['react','react-dom'] },
     server: {
       port: 5174,
+      fs: {allow: ['.', '../shared']},
       proxy: {
+        '/app/signup-captcha': target,
         '/app/api': {
           target: target,
           changeOrigin: true,

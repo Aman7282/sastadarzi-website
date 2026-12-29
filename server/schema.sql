@@ -96,3 +96,10 @@ CREATE TABLE IF NOT EXISTS shop_order_items (
   CONSTRAINT shop_order_items_order_fk FOREIGN KEY (order_id) REFERENCES shop_orders (id) ON DELETE CASCADE,
   CONSTRAINT shop_order_items_product_fk FOREIGN KEY (product_id) REFERENCES shop_products (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS signup_challenges (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  solution BINARY(32) NOT NULL,
+  expires BIGINT NOT NULL,
+  INDEX (expires)
+) ENGINE=InnoDB;

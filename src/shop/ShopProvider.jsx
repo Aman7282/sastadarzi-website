@@ -93,10 +93,11 @@ export default function ShopProvider({ children }) {
     return result.user;
   }, []);
 
-  const register = useCallback(async (name, email, phone, city, password) => {
+  const register = useCallback(async (name, email, phone, city, password, fields) => {
     const result = await api('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, phone, city, password }),
+      body: JSON.stringify({ name, email, phone, city, password,
+        captchaId: fields.get('captchaId'), captchaAnswer: fields.get('captchaAnswer') }),
     });
     setUser(result.user);
     setAuthError('');

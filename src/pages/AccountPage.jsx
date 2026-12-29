@@ -1,3 +1,4 @@
+import SignupCaptcha from '../../shared/SignupCaptcha';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogOut, Package, ShieldCheck } from 'lucide-react';
@@ -36,15 +37,17 @@ export default function AccountPage() {
   const orders = orderData.userId === user?.id ? orderData.orders : [];
   const ordersError = orderData.userId === user?.id ? orderData.error : '';
 
+  const [challenge, refresh] = useState(0);
   const submit = async (event) => {
     event.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      if (mode === 'register') await register(form.name, form.email, form.phone, form.city, form.password);
+      if (mode === 'register') await register(form.name, form.email, form.phone, form.city, form.password, new FormData(event.currentTarget));
       else await signIn(form.email, form.password);
       navigate(redirectTo, { replace: true });
     } catch (requestError) {
+      if (mode === 'register') refresh(n => n+1);
       setError(requestError.message);
     } finally {
       setSubmitting(false);
@@ -127,6 +130,7 @@ export default function AccountPage() {
                 <input required type="password" minLength={mode === 'register' ? 10 : undefined} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-3" />
                 {mode === 'register' && <span className="mt-1 block text-xs text-gray-500">Use at least 10 characters (up to 72 UTF-8 bytes).</span>}
               </label>
+              {mode === 'register' && <SignupCaptcha key={challenge} />}
               <button disabled={submitting} className="w-full rounded-lg bg-[#D4AF37] py-3 text-sm font-bold text-black disabled:opacity-60">{submitting ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
             </form>
             <p className="mt-5 text-sm text-gray-600">

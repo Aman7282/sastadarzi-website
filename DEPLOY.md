@@ -25,3 +25,9 @@ Run npm ci, npm ci --prefix portal, then npm run build. The runtime archive alre
 ## Local tests
 
 Use a disposable local database named sd_local and set DB_HOST to 127.0.0.1. Configure the port, credentials, admin settings and JWT_SECRET in the environment, run npm run db:all and npm run build, then run node --test server/integration.test.js with NODE_ENV=test. The test creates synthetic accounts and records.
+
+## Registration controls
+
+Both signup forms use the shared component in shared/SignupCaptcha.jsx and fetch /app/signup-captcha. Install dependencies from the root lockfile and create signup_challenges from server/schema.sql before restarting the server. Apply the schema with an account that can create tables. No third-party CAPTCHA keys or email sending are required.
+
+Each challenge permits one attempt within five minutes. The website and portal share a signup limit of ten requests per IP in fifteen minutes per Node process. The CAPTCHA limits automated registrations but does not prove identity or inbox ownership. Existing users remain unchanged. Keep rate limiting and proxy settings aligned with the hosting configuration.

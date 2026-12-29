@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
 
@@ -27,9 +27,29 @@ test('shared website and portal', async t => {
     return json.data || json;
   }
   await call('getAllCustomers',{},401);
+  async function challenge(expired=false) {
+    const res=await fetch(base+'/app/signup-captcha');
+    assert.equal(res.status,200);
+    const {id,image}=await res.json();
+    assert.match(image,/^data:image\/svg\+xml;base64,/);
+    const answer='ABC346';
+    const solution=createHmac('sha256',process.env.JWT_SECRET).update('signup:'+id+':'+answer).digest();
+    await pool.execute('UPDATE signup_challenges SET solution=?,expires=? WHERE id=?',[solution,Date.now()+(expired?-1:60000),id]);
+    return {captchaId:id,captchaAnswer:answer.toLowerCase()};
+  }
+  const fake={email:randomUUID()+'@example.test',name:'Test Customer',password:randomUUID()};
+  await call('userRegister',fake,400);
+  await call('/api/auth/register',fake,400);
+  const wrong=await challenge();
+  await call('userRegister',{...fake,...wrong,captchaAnswer:'000000'},400);
+  await call('/api/auth/register',{...fake,...wrong},400);
+  await call('userRegister',{...fake,...await challenge(true)},400);
+  const success=await challenge();
+  await call('userRegister',{...fake,...success},201);
+  await call('/api/auth/register',{...fake,...success},400);
   async function register(){
     const account = {email:randomUUID()+'@example.test',name:'Test Customer',password:randomUUID()};
-    await call('/api/auth/register',account,201);
+    await call('/api/auth/register',{...account,...await challenge()},201);
     token = (await call('userLogin',account)).accessToken;
     assert.ok(token);
   }

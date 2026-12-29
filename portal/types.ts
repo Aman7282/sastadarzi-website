@@ -241,6 +241,8 @@ export interface User {
 }
 
 export interface UserRegistration {
+  captchaId: string;
+  captchaAnswer: string;
   name: string;
   email: string;
   phone: string;

@@ -329,8 +329,8 @@ export const validatePassword = (password: string): { valid: boolean; error?: st
         return { valid: false, error: 'Password is required' };
     }
 
-    if (password.length < 6) {
-        return { valid: false, error: 'Password must be at least 6 characters long' };
+    if (password.length < 10) {
+        return { valid: false, error: 'Password must be at least 10 characters long' };
     }
 
     return { valid: true };

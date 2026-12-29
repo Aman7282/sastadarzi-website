@@ -1,3 +1,4 @@
+import { registerCustomer } from '../../server/registration.js';
 import { passwordAction } from './password.js';
 import { customerAction } from './customer.js';
 import bcrypt from 'bcryptjs';
@@ -461,28 +462,10 @@ export default async function handleAction(req, res) {
       }
 
       case 'userRegister': {
-        const name = String(body.name || '').trim();
-        const email = String(body.email || '').trim().toLowerCase();
-        const password = String(body.password || '');
-        if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          return fail(res, 'Enter a valid name and email address.');
-        }
-        if (password.length < 10 || Buffer.byteLength(password, 'utf8') > 72) {
-          return fail(res, 'Password must be at least 10 characters and no more than 72 UTF-8 bytes.');
-        }
-        const passwordHash = await bcrypt.hash(password, 12);
-        const userId = randomUUID();
-        const now = Date.now();
-        try {
-          await pool.execute(
-            'INSERT INTO users (id, name, email, phone, city, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [userId, name, email, String(body.phone || ''), String(body.city || ''), passwordHash, now, now],
-          );
-        } catch (error) {
-          if (error.code === 'ER_DUP_ENTRY') return fail(res, 'Email already registered', 409);
-          throw error;
-        }
-        return respond(res, { userId, message: 'Registration successful' }, 201);
+        if (req.method !== 'POST') return fail(res,'Use POST',405);
+        const {user,error,status} = await registerCustomer(body);
+        if (error) return fail(res,error,status || 400);
+        return respond(res,{userId:user.id,message:'Registration successful'},201);
       }
 
       case 'userLogin': {

@@ -1,3 +1,4 @@
+import { registerCustomer } from './registration.js';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -152,31 +153,10 @@ function blogInput(body) {
 router.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 router.post('/auth/register', authRateLimit, asyncRoute(async (req, res) => {
-  const name = String(req.body.name || '').trim();
-  const email = String(req.body.email || '').trim().toLowerCase();
-  const phone = String(req.body.phone || '').trim();
-  const city = String(req.body.city || '').trim();
-  const password = String(req.body.password || '');
-  if (name.length < 2 || name.length > 120) return res.status(400).json({ error: 'Name must be 2 to 120 characters.' });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) return res.status(400).json({ error: 'Enter a valid email address.' });
-  if (phone.length > 50 || city.length > 120) return res.status(400).json({ error: 'Phone or city is too long.' });
-  if (password.length < 10 || Buffer.byteLength(password, 'utf8') > 72) return res.status(400).json({ error: 'Password must be at least 10 characters and no more than 72 UTF-8 bytes.' });
-
-  const passwordHash = await bcrypt.hash(password, 12);
-  const id = randomUUID();
-  const now = Date.now();
-  try {
-    await pool.execute(
-      'INSERT INTO users (id, name, email, phone, city, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, name, email, phone, city, passwordHash, now, now],
-    );
-    const user = { id, name, email, phone, city, role: 'customer' };
-    setSessionCookie(res, user);
-    res.status(201).json({ user });
-  } catch (error) {
-    if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'An account with that email already exists.' });
-    throw error;
-  }
+  const {user,error,status} = await registerCustomer(req.body);
+  if (error) return res.status(status || 400).json({error});
+  setSessionCookie(res,user);
+  res.status(201).json({user});
 }));
 
 router.post('/auth/login', authRateLimit, asyncRoute(async (req, res) => {
