@@ -13,10 +13,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5174,
       proxy: {
-        '/api-proxy': {
+        '/app/api': {
           target: target,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api-proxy/, '/app/api'),
         },
       },
     },
