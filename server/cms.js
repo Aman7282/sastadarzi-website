@@ -1,3 +1,4 @@
+import {productOptions} from '../shared/content.js';
 import {randomUUID} from 'node:crypto';
 import {rateLimit} from 'express-rate-limit';
 import {pool} from './db.js';
@@ -28,6 +29,21 @@ export function details(body) {
     throw Object.assign(new Error('Use a local canonical path beginning with /.'),{status:400});
   if (obj.authorUrl && !/^https:\/\/[^\s]+$/.test(obj.authorUrl))
     throw Object.assign(new Error('Author URL must start with https://.'),{status:400});
+  const invalid = message => Object.assign(new Error(message),{status:400});
+  if (input?.options != null) {
+    if (!Array.isArray(input.options) || input.options.some(key=>typeof key!=='string'||!Object.hasOwn(productOptions,key)))
+      throw invalid('Choose valid product options.');
+    obj.options=[...new Set(input.options)];
+  }
+  if (input?.faqs != null) {
+    if (!Array.isArray(input.faqs) || input.faqs.length>20) throw invalid('Use at most 20 FAQs.');
+    obj.faqs=input.faqs.map(pair=>{
+      const question=field(pair?.question,240);
+      const answer=field(pair?.answer,2000);
+      if (!question || !answer) throw invalid('Complete each FAQ question and answer.');
+      return {question,answer};
+    });
+  }
   obj.noindex = input?.noindex === true;
   return JSON.stringify(obj);
 }

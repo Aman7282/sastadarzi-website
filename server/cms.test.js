@@ -43,8 +43,10 @@ test('CMS authentication, publishing and request workflow',async t=>{
   assert.equal(rows.length,3);
   await request('admin/inquiries/'+rows[0].id,'PATCH',{status:'contacted',note:'Callback'});
   assert.equal((await request('admin/inquiries?q='+slug+'&status=contacted')).rows[0].note,'Callback');
-  const details={metaTitle:'Sample & title',material:'Cotton',metaDescription:'Test <value>',tags:'ideas'};
-  const product={name:'Test product',description:'Safe </script> text',price:1500,stock:2,active:true,sku:slug,slug,details};
+  const media=await request('admin/media');
+  assert.ok(media.website.includes('/dress-blue-silk.png'));
+  const details={options:['custom','rtw','rts'],faqs:[{question:'Can I customise?',answer:'Yes'}],metaTitle:'Sample & title',material:'Cotton',metaDescription:'Test <value>',tags:'ideas'};
+  const product={images:media.website.slice(0,2),name:'Test product',description:'Safe </script> text',price:1500,stock:2,active:true,sku:slug,slug,details};
   const article={title:'Test blog',excerpt:'Example',body:'Content',slug,details,status:'draft'};
   const p=await request('admin/products','POST',product,201);
   const b=await request('admin/blog','POST',article,201);
@@ -61,6 +63,32 @@ test('CMS authentication, publishing and request workflow',async t=>{
   }
   assert.ok((await (await fetch(base+'/sitemap.xml')).text()).includes('/shop/'+slug));
   assert.ok((await request('admin/activity')).rows.some(r=>r.actor===email));
+  const saved=await request('products/'+slug);
+  const meta=typeof saved.product.details==='string'?JSON.parse(saved.product.details):saved.product.details;
+  assert.equal(meta.faqs[0].answer,'Yes');
+  assert.equal(meta.options.length,3);
+  const adminCookie=cookie;
+  const customerEmail='buyer-'+email;
+  await pool.execute('INSERT INTO users (id,name,email,phone,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[randomUUID(),'Buyer',customerEmail,'03001234567',await bcrypt.hash(password,10),Date.now(),Date.now()]);
+  await request('auth/login','POST',{email:customerEmail,password});
+  const buyerCookie=cookie;
+  const checkout={items:[{productId:p.product.id,quantity:1}],phone:'03001234567',address:'12 Sample Street',city:'Lahore',paymentStatus:'paid'};
+  await request('orders','POST',{...checkout,paymentMethod:'bogus'},400);
+  for(const paymentMethod of ['cod','bank_transfer']){
+    const {order}=await request('orders','POST',{...checkout,paymentMethod},201);
+    assert.equal(order.subtotal,1700);
+    const row=(await request('orders')).orders.find(r=>r.id===order.id);
+    assert.equal(row.paymentMethod,paymentMethod);
+    assert.equal(row.paymentStatus,'unpaid');
+    const paymentPath='admin/orders/'+row.id+'/payment';
+    await request(paymentPath,'PATCH',{paymentStatus:'paid'},403);
+    cookie=adminCookie;
+    await request(paymentPath,'PATCH',{paymentStatus:'paid'});
+    cookie=buyerCookie;
+    assert.equal((await request('orders')).orders.find(r=>r.id===row.id).paymentStatus,'paid');
+  }
+  assert.equal(Number((await request('products/'+slug)).product.stock),0);
+  cookie=adminCookie;
   await request('auth/logout','POST',{});
   await request('admin/inquiries','GET',undefined,401);
 });

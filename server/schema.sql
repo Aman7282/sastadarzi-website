@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS shop_orders (
   notes VARCHAR(1000) NULL,
   subtotal DECIMAL(12,2) NOT NULL,
   status ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled') NOT NULL DEFAULT 'pending',
-  payment_method ENUM('cod') NOT NULL DEFAULT 'cod',
+  payment_method ENUM('cod','bank_transfer') NOT NULL DEFAULT 'cod',
   payment_status ENUM('unpaid', 'paid') NOT NULL DEFAULT 'unpaid',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

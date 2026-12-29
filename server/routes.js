@@ -3,7 +3,7 @@ import {revokeAdmin} from './auth.js';
 import { registerCustomer } from './registration.js';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink } from 'node:fs/promises';
+import { mkdir, readFile, unlink, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -73,6 +73,26 @@ function parseArray(value) {
   }
 }
 
+const photoFile = /^[a-z0-9][a-z0-9_.-]*\.(?:jpe?g|png|webp|avif)$/i;
+async function listPhotos(directory,prefix) {
+  const entries=await readdir(directory,{withFileTypes:true});
+  return entries.filter(f=>f.isFile() && photoFile.test(f.name)).map(f=>prefix+f.name).sort();
+}
+const websitePhotos = new Set(await listPhotos(path.resolve('dist'),'/').catch(error=>{
+  if(error.code==='ENOENT')return listPhotos(path.resolve('public'),'/');
+  throw error;
+}));
+router.get('/admin/media',requireAuth,requireAdmin,asyncRoute(async(_req,res)=>{
+  const uploads=await listPhotos(uploadDirectory,'/uploads/');
+  res.json({website:[...websitePhotos],uploads});
+}));
+function validProductPhoto(src) {
+  if(typeof src!=='string')return false;
+  if(websitePhotos.has(src))return true;
+  if(src.startsWith('/uploads/'))return photoFile.test(src.slice(9));
+  try { return new URL(src).protocol==='https:'; } catch { return false; }
+}
+
 function productInput(body) {
   const name = String(body.name || '').trim();
   const sku = String(body.sku || '').trim();
@@ -99,8 +119,8 @@ function productInput(body) {
   if (!Number.isFinite(price) || price <= 0 || price > 100000000) throw Object.assign(new Error('Enter a valid product price.'), { status: 400 });
   if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) throw Object.assign(new Error('Stock must be a whole number between 0 and 1,000,000.'), { status: 400 });
   if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) throw Object.assign(new Error('Choose a valid product category.'), { status: 400 });
-  if (images.length > 8 || images.some((image) => typeof image !== 'string' || (!image.startsWith('/uploads/') && !/^https:\/\//i.test(image)))) {
-    throw Object.assign(new Error('Product images must be uploaded images or secure HTTPS URLs, with at most 8 images.'), { status: 400 });
+  if (images.length > 8 || images.some(image=>!validProductPhoto(image))) {
+    throw Object.assign(new Error('Use website photos, uploads or secure HTTPS URLs, with at most 8 images.'), { status: 400 });
   }
 
   const compareAtPrice = body.compareAtPrice === '' || body.compareAtPrice == null
@@ -253,6 +273,8 @@ router.get('/blog/:slug', asyncRoute(async (req, res) => {
 }));
 
 router.post('/orders', requireAuth, asyncRoute(async (req, res) => {
+  const paymentMethod = req.body.paymentMethod ?? 'cod';
+  if (!['cod','bank_transfer'].includes(paymentMethod)) return res.status(400).json({error:'Choose cash on delivery or bank transfer.'});
   const items = req.body.items;
   const phone = String(req.body.phone || '').trim();
   const address = String(req.body.address || '').trim();
@@ -321,8 +343,8 @@ router.post('/orders', requireAuth, asyncRoute(async (req, res) => {
     const subtotal = subtotalCents / 100;
     const orderNumber = `SD-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
     const [orderResult] = await connection.execute(
-      'INSERT INTO shop_orders (order_number, user_id, customer_name, phone, email, address, city, notes, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [orderNumber, req.user.id, req.user.name, phone, req.user.email, address, city, notes || null, subtotal],
+      'INSERT INTO shop_orders (order_number, user_id, customer_name, phone, email, address, city, notes, subtotal, payment_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [orderNumber, req.user.id, req.user.name, phone, req.user.email, address, city, notes || null, subtotal, paymentMethod],
     );
 
     for (const item of lineItems) {
@@ -335,7 +357,7 @@ router.post('/orders', requireAuth, asyncRoute(async (req, res) => {
       await connection.execute('UPDATE shop_products SET stock = stock - ? WHERE id = ?', [quantity, productId]);
     }
     await connection.commit();
-    res.status(201).json({ order: { id: orderResult.insertId, orderNumber, subtotal, status: 'pending', paymentMethod: 'cod' } });
+    res.status(201).json({ order: { id: orderResult.insertId, orderNumber, subtotal, status: 'pending', paymentMethod, paymentStatus:'unpaid' } });
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -528,6 +550,13 @@ router.get('/admin/orders', requireAuth, requireAdmin, asyncRoute(async (_req, r
     itemsByOrder.set(item.orderId, group);
   }
   res.json({ orders: orders.map((order) => ({ ...order, items: itemsByOrder.get(order.id) || [] })) });
+}));
+
+router.patch('/admin/orders/:id/payment', requireAuth, requireAdmin, asyncRoute(async (req,res)=>{
+  if(!/^[1-9]\d*$/.test(req.params.id)||req.body.paymentStatus!=='paid')return res.status(400).json({error:'Invalid payment update.'});
+  const [result]=await pool.execute("UPDATE shop_orders SET payment_status='paid' WHERE id=? AND status<>'cancelled' AND payment_status='unpaid'",[req.params.id]);
+  if(!result.affectedRows)return res.status(409).json({error:'Order is missing, cancelled or already paid.'});
+  res.json({paymentStatus:'paid'});
 }));
 
 router.patch('/admin/orders/:id', requireAuth, requireAdmin, asyncRoute(async (req, res) => {

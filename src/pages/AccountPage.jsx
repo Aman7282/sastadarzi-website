@@ -95,12 +95,13 @@ export default function AccountPage() {
                         </div>
                         <div className="text-right">
                           <p className="font-bold">{formatPrice(order.subtotal)}</p>
-                          <p className="capitalize text-xs text-[#8a6a13]">{order.status} · Cash on delivery</p>
+                          <p className="capitalize text-xs text-[#8a6a13]">{order.status} · {order.paymentMethod==='bank_transfer'?'Bank transfer':'Cash on delivery'} / {order.paymentStatus}</p>
                         </div>
                       </div>
                       <ul className="mt-3 border-t border-gray-100 pt-3 space-y-1">
                         {order.items.map((item, index) => <li key={`${item.productSku}-${index}`} className="text-sm text-gray-600">{item.productName}{item.size ? ` (${item.size})` : ''} × {item.quantity}</li>)}
                       </ul>
+                      {order.paymentMethod==='bank_transfer' && order.paymentStatus==='unpaid' && order.status!=='cancelled' && <a className="inline-block mt-3 underline text-sm" target="_blank" rel="noreferrer" href={'https://wa.me/923158212978?text='+encodeURIComponent('Please confirm the total and bank details for order '+order.orderNumber)}>Request bank details on WhatsApp</a>}
                       <p className="mt-3 text-xs text-gray-500">{order.address}, {order.city} · {order.phone}</p>
                     </article>
                   ))}

@@ -55,6 +55,7 @@ export default function App() {
           <Route path="/book-ladies-tailor-appointment-lahore" element={<AppointmentPage />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/shop/:slug" element={<ProductPage />} />
+          <Route path="/checkout" element={<CartPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<AdminPage />} />

@@ -1,11 +1,13 @@
 import CmsFields from '../components/CmsFields';
 import CmsInbox from '../components/CmsInbox';
+import ProductEditor from '../components/ProductEditor';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Inbox, History, FileText, LayoutDashboard, Package, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
 import { api, listValue } from '../shop/api';
 import { useShop } from '../shop/useShop';
 import { formatPrice } from '../shop/format';
+import { parseDetails } from '../../shared/content';
 
 const TABS = [
   {id:'inbox',label:'Requests',icon:Inbox},
@@ -18,7 +20,7 @@ const TABS = [
 const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
 const EMPTY_PRODUCT = {
   name: '', slug: '', sku: '', description: '', price: '', compareAtPrice: '',
-  stock: '0', categoryId: '', sizes: '', images: [], featured: false, active: true,
+  stock: '0', categoryId: '', sizes: '', images: [], details: { options: [], faqs: [] }, featured: false, active: true,
 };
 const EMPTY_CATEGORY = { name: '', slug: '', description: '', active: true };
 const EMPTY_POST = {
@@ -92,7 +94,6 @@ export default function AdminPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [editingCategory, setEditingCategory] = useState(null);
   const [editingPost, setEditingPost] = useState(null);
-  const [productImage, setProductImage] = useState(null);
   const [postImage, setPostImage] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -150,9 +151,10 @@ export default function AdminPage() {
   const saveProduct = async (event) => {
     event.preventDefault();
     await perform(async () => {
-      const images = [...productForm.images];
-      if (images.length + (productImage?.length || 0) > 8) throw new Error('Choose at most eight images in total.');
-      for (const file of productImage || []) images.push(await uploadImage(file));
+      if (productForm.images.length > 8) throw new Error('Choose at most eight images in total.');
+      const images = await Promise.all(productForm.images.map((image) => (
+        typeof image === 'string' ? image : uploadImage(image)
+      )));
       const payload = {
         ...productForm,
         slug: productForm.slug || slugFrom(productForm.name),
@@ -168,16 +170,14 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       });
       setProductForm(EMPTY_PRODUCT);
-      setProductImage(null);
       setEditingProduct(null);
     }, editingProduct ? 'Product updated.' : 'Product created.');
   };
 
   const startProductEdit = (product) => {
     setEditingProduct(product.id);
-    setProductImage(null);
     setProductForm({
-      details:product.details,
+      details: parseDetails(product.details),
       name: product.name,
       slug: product.slug,
       sku: product.sku,
@@ -319,15 +319,7 @@ export default function AdminPage() {
               </div>
               <FormField label="Sizes (comma separated)"><TextInput value={productForm.sizes} onChange={(event) => setProductForm({ ...productForm, sizes: event.target.value })} placeholder="S, M, L, XL" /></FormField>
               <CmsFields form={productForm} setForm={setProductForm} slug={slugFrom(productForm.name)} />
-              <FormField label="Gallery ? up to 8 images, 5 MB each">
-                <TextInput key={String(editingProduct)+String(productImage===null)} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setProductImage(Array.from(event.target.files || []))} />
-              </FormField>
-              {productImage?.length>0 && <p className="text-sm">{productImage.length} selected for upload on save.</p>}
-              <div className="grid grid-cols-2 gap-3">{productForm.images.map((src,i)=><div key={src+i}>
-                <img src={src} alt="" className="h-28 w-full rounded-xl object-cover" />
-                <button type="button" className="text-xs font-semibold mr-2" disabled={!i} onClick={()=>setProductForm({...productForm,images:[src,...productForm.images.filter((_,n)=>n!==i)]})}>{i?'Use as cover':'Cover'}</button>
-                <button type="button" className="text-xs text-red-800" onClick={()=>setProductForm({...productForm,images:productForm.images.filter((_,n)=>n!==i)})}>Remove</button>
-              </div>)}</div>
+              <ProductEditor key={editingProduct||'new'} form={productForm} setForm={setProductForm} busy={saving} />
               <div className="flex gap-5">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={productForm.featured} onChange={(event) => setProductForm({ ...productForm, featured: event.target.checked })} /> Featured</label>
                 {<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={productForm.active} onChange={(event) => setProductForm({ ...productForm, active: event.target.checked })} /> Visible in shop</label>}
@@ -388,6 +380,10 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <strong>{formatPrice(order.subtotal)}</strong>
+                  <p className="text-sm">{order.paymentMethod==='bank_transfer'?'Bank transfer':'Cash on delivery'} / {order.paymentStatus}</p>
+                  {order.paymentStatus==='unpaid' && order.status!=='cancelled' && <button type="button" disabled={saving} className="text-sm font-bold underline" onClick={()=>{
+                    if(window.confirm('Confirm payment received for '+order.orderNumber+'?')) perform(()=>api('/admin/orders/'+order.id+'/payment',{method:'PATCH',body:JSON.stringify({paymentStatus:'paid'})}),'Payment recorded.');
+                  }}>Mark paid</button>}
                   <select value={order.status} disabled={saving || order.status === 'cancelled'} onChange={(event) => updateOrderStatus(order.id, event.target.value)} className="rounded-lg border border-gray-300 px-3 py-2 text-sm capitalize">
                     {ORDER_STATUSES.filter((status) => status !== 'cancelled' || ['pending', 'confirmed', 'cancelled'].includes(order.status)).map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>

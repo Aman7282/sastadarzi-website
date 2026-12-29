@@ -1,3 +1,4 @@
+import {ProductTags} from '../components/ProductGallery';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, ShoppingBag, ArrowRight } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ShopPage() {
           <div className="relative max-w-2xl">
             <p className="text-xs uppercase tracking-[0.3em] text-[#D4AF37] font-bold">SastaDarzi Store</p>
             <h1 className="mt-4 text-4xl md:text-6xl font-bold font-serif">Made to wear. Ready to love.</h1>
-            <p className="mt-4 text-gray-300 max-w-xl">Browse our curated outfits and handcrafted pieces. Secure your order with cash on delivery.</p>
+            <p className="mt-4 text-gray-300 max-w-xl">Browse our curated outfits and handcrafted pieces. Choose cash on delivery or bank transfer at checkout.</p>
           </div>
         </div>
 
@@ -97,6 +98,7 @@ export default function ShopPage() {
                   <div className="p-5">
                     <p className="text-xs uppercase tracking-wider text-gray-500">{product.categoryName || 'Collection'}</p>
                     <h2 className="font-bold text-lg mt-1 group-hover:text-[#9b7713]">{product.name}</h2>
+                    <ProductTags product={product}/>
                     <div className="mt-3 flex items-center justify-between">
                       <span className="font-bold">
                         {formatPrice(product.price)}

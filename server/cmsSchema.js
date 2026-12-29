@@ -1,4 +1,6 @@
 export async function ensureCms(db) {
+  const [[payment]]=await db.query("SELECT COLUMN_TYPE AS choices FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='shop_orders' AND column_name='payment_method'");
+  if(payment?.choices==="enum('cod')") await db.query("ALTER TABLE shop_orders MODIFY payment_method ENUM('cod','bank_transfer') NOT NULL DEFAULT 'cod'");
   for (const table of ['shop_products','shop_blog_posts']) {
     const [rows] = await db.execute('SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?',[table,'details']);
     if (!rows.length) await db.query('ALTER TABLE '+table+' ADD COLUMN details JSON NULL');

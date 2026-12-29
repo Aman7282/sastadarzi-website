@@ -38,4 +38,8 @@ The website server needs shared/content.js, dist, server and portal/server. Run 
 
 Use /admin to manage products, articles and customer requests. The Requests tab includes new contact, shop visit and pickup submissions. Opening a request reveals contact details, status and private notes. Activity lists the latest 150 recorded events including CMS login attempts, changes, requests access and explicit sign-outs. The database stores older entries until an operator removes them. Protect backups of these records and set a retention schedule appropriate for the business.
 
+Product editing includes a selectable website-image/upload gallery (first image is the cover), manual product FAQs, and Customise, Ready to wear (RTW), and Ready to ship (RTS) options. Product pages show one main image with selectable thumbnails, option labels and any saved FAQs.
+
 SEO fields default to visible page content. Use canonical overrides only for duplicate content. Published article and active product metadata are inserted by Express and updated during React navigation. A noindex flag excludes an entry from the generated sitemap. Schema fields describe the item and do not guarantee search placement. For a disposable local database use node --test server/cms.test.js server/integration.test.js with the same environment described above.
+
+Checkout runs at /cart and /checkout. Apply ensureCms before release to extend the COD-only payment_method enum. Both payment methods start unpaid. Confirm the total and bank details manually on WhatsApp and verify receipt before marking an order paid. No online bank payment is captured.

@@ -1,3 +1,4 @@
+export const productOptions = {custom:'Customise',rtw:'Ready to wear',rts:'Ready to ship'};
 export function parseDetails(value) {
   if (typeof value !== 'string') return value || {};
   try { return JSON.parse(value) || {}; } catch {return {};}
@@ -11,7 +12,7 @@ export function metadata(item, article) {
   const title=d.metaTitle || (name || 'Untitled')+' | SastaDarzi';
   const description=d.metaDescription || (item.excerpt || item.description || '').slice(0,160);
   const images=article?[item.imageUrl]:parseDetails(item.images);
-  const image=(Array.isArray(images)?images:[]).filter(Boolean).map(src=>new URL(src,origin).href);
+  const image=(Array.isArray(images)?images:[]).filter(src=>typeof src==='string'&&src).map(src=>new URL(src,origin).href);
   const date=value=>value?new Date(value).toISOString():undefined;
   const schema={
     '@context':'https://schema.org',url,description:article?item.excerpt:item.description,
