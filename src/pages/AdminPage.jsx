@@ -38,6 +38,42 @@ function TextArea({ className = '', ...props }) {
   return <textarea {...props} className={`mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-[#D4AF37] focus:outline-none ${className}`} />;
 }
 
+function AdminLogin() {
+  const { signIn } = useShop();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError('');
+    try {
+      const account = await signIn(form.get('email').trim(), form.get('password'), true);
+      if (account.role !== 'admin') setError('Please use a website administrator account.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="min-h-[80vh] bg-[#f7f5ef] text-gray-900 flex items-center justify-center px-5 pt-28 pb-16">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 shadow-sm space-y-5">
+        <h1 className="text-3xl font-bold font-serif">Website admin</h1>
+        <FormField label="Email"><TextInput name="email" type="email" required autoComplete="username" /></FormField>
+        <FormField label="Password"><TextInput name="password" type="password" required autoComplete="current-password" /></FormField>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={pending} className="w-full rounded-lg bg-[#D4AF37] py-3 text-sm font-bold text-black disabled:opacity-60">
+          {pending ? 'Signing in…' : 'Sign in'}
+        </button>
+        <a href="/app/login" className="block text-center text-sm underline">Staff portal login</a>
+      </form>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const { user, authLoading } = useShop();
   const [tab, setTab] = useState('products');
@@ -222,15 +258,7 @@ export default function AdminPage() {
   );
 
   if (authLoading) return <div className="min-h-[65vh] flex items-center justify-center text-gray-500">Checking administrator access...</div>;
-  if (user?.role !== 'admin') {
-    return (
-      <div className="min-h-[65vh] bg-[#f7f5ef] text-gray-900 flex flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-3xl font-bold font-serif">Store administration</h1>
-        <p className="mt-3 text-gray-600">Sign in with the administrator account configured for this store.</p>
-        <Link to="/account?redirect=%2Fadmin" className="mt-5 rounded-lg bg-[#D4AF37] px-5 py-3 text-sm font-bold text-black">Sign in</Link>
-      </div>
-    );
-  }
+  if (user?.role !== 'admin') return <AdminLogin />;
 
   return (
     <div className="min-h-screen bg-[#f7f5ef] text-gray-900 pt-28 pb-20">

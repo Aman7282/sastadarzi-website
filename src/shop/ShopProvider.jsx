@@ -83,10 +83,10 @@ export default function ShopProvider({ children }) {
     return () => { active = false; };
   }, []);
 
-  const signIn = useCallback(async (email, password) => {
+  const signIn = useCallback(async (email, password, adminOnly = false) => {
     const result = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, adminOnly }),
     });
     setUser(result.user);
     setAuthError('');

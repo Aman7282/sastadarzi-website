@@ -194,6 +194,9 @@ router.post('/auth/login', authRateLimit, asyncRoute(async (req, res) => {
     return res.json({ user });
   }
 
+  if (req.body.adminOnly === true) {
+    return res.status(401).json({ error: 'Administrator email or password is incorrect.' });
+  }
   const [users] = await pool.execute(
     'SELECT id, name, email, phone, city, password_hash FROM users WHERE email = ?',
     [email],
