@@ -12,7 +12,8 @@ export default function Footer() {
     { label: 'Our Work Portfolio', path: '/tailoring-work-portfolio-lahore' },
     { label: 'About Sasta Darzi', path: '/about-best-ladies-tailor-lahore' },
     { label: 'WAPDA Town Shop Location', path: '/ladies-tailor-wapda-town-lahore-location' },
-    { label: 'Book Appointment', path: '/book-ladies-tailor-appointment-lahore' }
+    { label: 'Book Appointment', path: '/book-ladies-tailor-appointment-lahore' },
+    { label: 'Shop the Collection', path: '/shop' }
   ];
 
   return (

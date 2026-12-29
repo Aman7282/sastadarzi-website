@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown, Menu, X, Calculator, Sparkles } from 'lucide-react';
+import { ChevronDown, Menu, X, Calculator, Sparkles, ShoppingCart, UserRound } from 'lucide-react';
+import { useShop } from '../shop/useShop';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const { pathname } = useLocation();
+  const { cartCount, user } = useShop();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -132,6 +134,13 @@ export default function Navbar() {
 
           {/* About Us */}
           <Link
+            to="/shop"
+            className={`text-[13px] font-bold tracking-wide uppercase transition-colors ${pathname.startsWith('/shop') ? 'text-[#D4AF37]' : 'text-gray-800 hover:text-black'}`}
+          >
+            Shop
+          </Link>
+
+          <Link
             to="/about-best-ladies-tailor-lahore"
             className={`text-[13px] font-bold tracking-wide uppercase transition-colors ${pathname === '/about-best-ladies-tailor-lahore' ? 'text-[#D4AF37]' : 'text-gray-800 hover:text-black'}`}
           >
@@ -157,10 +166,15 @@ export default function Navbar() {
         </nav>
 
         {/* Right CTA Button */}
-        <div className="hidden lg:block">
-          <a 
+        <div className="hidden lg:flex items-center gap-4">
+          <Link to="/cart" aria-label={`Shopping cart with ${cartCount} items`} className="relative p-2 text-gray-800 hover:text-[#9b7713]">
+            <ShoppingCart className="w-5 h-5" />
+            {cartCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 h-5 rounded-full bg-[#D4AF37] px-1 text-[10px] font-bold text-black flex items-center justify-center">{cartCount}</span>}
+          </Link>
+          <Link to="/account" aria-label="Your account" className="p-2 text-gray-800 hover:text-[#9b7713]"><UserRound className="w-5 h-5" /></Link>
+          <a
             href="tel:+923158212978"
-            className="px-6 py-2.5 bg-[#D4AF37] hover:bg-yellow-500 text-black text-[13px] font-bold uppercase tracking-wider rounded transition-all duration-300 shadow-md hover:shadow-lg inline-block"
+            className="hidden xl:inline-block px-6 py-2.5 bg-[#D4AF37] hover:bg-yellow-500 text-black text-[13px] font-bold uppercase tracking-wider rounded transition-all duration-300 shadow-md hover:shadow-lg"
           >
             Call Now</a>
         </div>
@@ -207,6 +221,14 @@ export default function Navbar() {
           </div>
 
           <Link
+            to="/shop"
+            onClick={closeMobileMenu}
+            className={`block w-full text-left text-[14px] font-bold tracking-wide uppercase transition-colors ${pathname.startsWith('/shop') ? 'text-[#D4AF37]' : 'text-gray-800'}`}
+          >
+            Shop
+          </Link>
+
+          <Link
             to="/about-best-ladies-tailor-lahore"
             onClick={closeMobileMenu}
             className={`block w-full text-left text-[14px] font-bold tracking-wide uppercase transition-colors ${pathname === '/about-best-ladies-tailor-lahore' ? 'text-[#D4AF37]' : 'text-gray-800'}`}
@@ -220,6 +242,22 @@ export default function Navbar() {
             className={`block w-full text-left text-[14px] font-bold tracking-wide uppercase transition-colors ${pathname === '/blog-ladies-tailoring-tips-lahore' ? 'text-[#D4AF37]' : 'text-gray-800'}`}
           >
             Blog
+          </Link>
+
+          <Link
+            to="/cart"
+            onClick={closeMobileMenu}
+            className="flex items-center gap-2 text-[14px] font-bold tracking-wide uppercase text-gray-800"
+          >
+            <ShoppingCart className="w-4 h-4" /> Bag ({cartCount})
+          </Link>
+
+          <Link
+            to="/account"
+            onClick={closeMobileMenu}
+            className="flex items-center gap-2 text-[14px] font-bold tracking-wide uppercase text-gray-800"
+          >
+            <UserRound className="w-4 h-4" /> {user ? 'My account' : 'Sign in'}
           </Link>
 
           <Link

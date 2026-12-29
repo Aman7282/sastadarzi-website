@@ -1,0 +1,5 @@
+RewriteEngine On
+RewriteRule ^sd-stage-291226(?:/|$) - [L]
+RewriteRule ^\.well-known/ - [L]
+RewriteRule ^(?:error_log|.*\.zip|api\.php|\.env)$ - [F,L,NC]
+RewriteRule ^(.*)$ /sd-stage-291226/$1 [L]

@@ -1,14 +1,31 @@
-import React, { useState } from 'react';
-import { BookOpen, ArrowRight, Clock, User, Sparkles, Search, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Clock } from 'lucide-react';
 import FAQSection from '../components/FAQSection';
 import SEOHead from '../components/SEOHead';
+import { api } from '../shop/api';
 
-export default function BlogPage({ setActivePage }) {
+export default function BlogPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeArticleModal, setActiveArticleModal] = useState(null);
+  const [publishedPosts, setPublishedPosts] = useState([]);
+  const [cmsError, setCmsError] = useState('');
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    api('/blog')
+      .then(({ posts }) => {
+        if (active) setPublishedPosts(posts);
+      })
+      .catch((error) => {
+        if (active) setCmsError(error.message);
+      });
+    return () => { active = false; };
+  }, []);
 
   const navTo = (pageId) => {
-    setActivePage(pageId);
+    navigate(pageId === 'book-appointment' ? '/book-ladies-tailor-appointment-lahore' : '/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -45,7 +62,7 @@ export default function BlogPage({ setActivePage }) {
         3. Trouser Hem Fitting:
         Whether you prefer cigarette trousers or flared palazzos, ensure the bottom hem has a clean 1.5-inch fold to maintain crisp drape.
       `,
-      img: '/stitched-dresses-[#...]' ? '/cat-casual.png' : '/cat-casual.png'
+      img: '/cat-casual.png'
     },
     {
       id: 2,
@@ -154,9 +171,23 @@ export default function BlogPage({ setActivePage }) {
     }
   ];
 
+  const managedPosts = publishedPosts.map((post) => ({
+    id: `managed-${post.id}`,
+    slug: post.slug,
+    category: String(post.category || 'General').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    categoryLabel: post.category || 'General',
+    date: post.publishedAt ? new Date(post.publishedAt).toLocaleDateString() : '',
+    readTime: `${Math.max(1, Math.ceil(String(post.body || '').split(/\s+/).length / 200))} min read`,
+    author: post.author,
+    title: post.title,
+    summary: post.excerpt,
+    fullContent: post.body,
+    img: post.imageUrl || '/tailor-workshop.png',
+  }));
+  const allPosts = [...managedPosts, ...blogPosts];
   const filteredPosts = selectedCategory === 'all'
-    ? blogPosts
-    : blogPosts.filter(p => p.category === selectedCategory);
+    ? allPosts
+    : allPosts.filter(p => p.category === selectedCategory);
 
   return (
     <div className="bg-[#1A1A1A] text-white font-sans selection:bg-yellow-500 selection:text-black pb-20">
@@ -212,6 +243,7 @@ export default function BlogPage({ setActivePage }) {
 
       {/* 3. BLOG POSTS GRID */}
       <section className="py-20 px-6 max-w-7xl mx-auto">
+        {cmsError && <p role="status" className="mb-6 text-center text-xs text-gray-500">New articles could not be loaded right now. Please try again later.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredPosts.map((post) => (
             <div
@@ -288,6 +320,15 @@ export default function BlogPage({ setActivePage }) {
             </div>
 
             <div className="pt-4 border-t border-gray-800 flex flex-wrap gap-4 items-center justify-between">
+              {activeArticleModal.slug && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/blog/${activeArticleModal.slug}`)}
+                  className="text-sm font-bold text-[#D4AF37] underline"
+                >
+                  Open article page
+                </button>
+              )}
               <button
                 onClick={() => {
                   setActiveArticleModal(null);

@@ -1,0 +1,6 @@
+RewriteEngine On
+RewriteRule ^\.well-known/ - [L]
+RewriteRule ^uploads/designs/[^/]+\.(?:jpe?g|png|webp|gif|avif)$ - [L,NC]
+RewriteRule ^(?:error_log|.*\.zip|.*\.php|\.env)$ - [F,L,NC]
+RewriteRule ^app(?:/(.*))?$ https://sastadarzi.com/app/$1 [R=302,L]
+RewriteRule ^(.*)$ https://sastadarzi.com/app/$1 [R=302,L]

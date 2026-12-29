@@ -20,6 +20,12 @@ import CasualWearPage from './pages/CasualWearPage';
 import WesternWearPage from './pages/WesternWearPage';
 import LocationPage from './pages/LocationPage';
 import BlogPage from './pages/BlogPage';
+import ShopPage from './pages/ShopPage';
+import ProductPage from './pages/ProductPage';
+import CartPage from './pages/CartPage';
+import AccountPage from './pages/AccountPage';
+import AdminPage from './pages/AdminPage';
+import BlogPostPage from './pages/BlogPostPage';
 
 export default function App() {
   return (
@@ -46,6 +52,12 @@ export default function App() {
           <Route path="/blog-ladies-tailoring-tips-lahore" element={<BlogPage />} />
           <Route path="/ladies-tailor-wapda-town-lahore-location" element={<LocationPage />} />
           <Route path="/book-ladies-tailor-appointment-lahore" element={<AppointmentPage />} />
+          <Route path="/shop" element={<ShopPage />} />
+          <Route path="/shop/:slug" element={<ProductPage />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/blog/:slug" element={<BlogPostPage />} />
 
           {/* Legacy & Short URL Alias Redirects */}
           <Route path="/about" element={<Navigate to="/about-best-ladies-tailor-lahore" replace />} />

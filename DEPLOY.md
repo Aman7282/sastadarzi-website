@@ -1,0 +1,27 @@
+# Sasta Darzi deployment
+
+Use Node 22 or 24 and MySQL or MariaDB. The website and portal share one Express process and the users table. Website orders stay in shop_orders. Tailoring orders stay in orders. The portal copy in this repository is the integrated application. The original sibling project is unchanged.
+
+## Namecheap production
+
+The Node 22 Passenger application is sd-node-291226. Its startup file is staging.cjs. Despite the staging name this is serving production. Keep APP_MOUNT=/sd-stage-291226 and the application private .env outside the document roots. The routing files in deployment correspond to public_html and customer.sastadarzi.com. The customer domain redirects to /app while retaining uploaded design images. Password reset uses SENDMAIL_PATH=/usr/sbin/sendmail on this host. Verify delivery before relying on it.
+
+The private file backup is migration_backup/pre-node-291226-2341.tar.gz. The completed SQL backup is migration_backup/sd291226/approved.sql. Original rewrite files are site-rules and portal-rules in that same SQL backup folder. Restoring those two rules reactivates the previous frontends. Verify the old backend configuration before rollback. Do not overwrite new customer records with the snapshot.
+
+Portal accounts use admins and users. Shop administrators remain separate in shop_admins. Run npm run db:setup with private bootstrap settings only when provisioning an authorized shop administrator. Never distribute the runtime .env or old site archives.
+
+## Build from source
+
+Run npm ci, npm ci --prefix portal, then npm run build. The runtime archive already contains dist and dist/app. Install runtime packages only in the archive with npm ci --omit=dev. Run from its root.
+
+## Before switching traffic
+
+1. Back up production MySQL, existing uploads and the previous application. Restore to staging first. Compare portal/server/base.sql and schema.sql with the existing tables, including IDs, timestamps, password hashes, design data and customer links. The scripts only create missing tables. They cannot reconcile incompatible columns or import old designs, PHP uploads or admin accounts. Map these before cutover.
+2. Configure the hosting Node application outside the public document root. Send both / and /app including their API paths to server/index.js through the same HTTPS origin. Keep server/uploads persistent. Do not route API requests through the legacy Apache index.html rewrite.
+3. Set private environment variables from .env.example through the host. Use the database host confirmed by the provider. The database name indicated in cPanel is sastazsu_sastadarzi_db. Rotate exposed credentials before use. Generate a random JWT_SECRET of at least 32 bytes. Use unique admin credentials. For external SMTP use an authenticated smtps:// URL for SMTP_URL and a verified MAIL_FROM. PUBLIC_ORIGIN must be the HTTPS website origin.
+4. Test npm run db:all against the staging copy with an account allowed to create tables. This also creates missing shop and portal administrators. Remove bootstrap passwords from the runtime environment. Run npm start with NODE_ENV=production. Check /api/health, /app/api?action=test, /app/login, /app/user/login, registration, password reset, existing logins, measurements, images, order histories and checkout. Verify public design visibility and any moderation requirements before opening uploads.
+5. After staging checks pass, apply the reviewed migration on production and switch traffic. Keep the previous release available for rollback and reconcile writes before restoring any backup.
+
+## Local tests
+
+Use a disposable local database named sd_local and set DB_HOST to 127.0.0.1. Configure the port, credentials, admin settings and JWT_SECRET in the environment, run npm run db:all and npm run build, then run node --test server/integration.test.js with NODE_ENV=test. The test creates synthetic accounts and records.
