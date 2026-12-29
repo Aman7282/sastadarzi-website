@@ -1,3 +1,4 @@
+import {publicContent} from './content.js';
 import { issueCaptcha } from './registration.js';
 import 'dotenv/config';
 import path from 'node:path';
@@ -28,6 +29,10 @@ if (process.env.APP_MOUNT) {
   });
 }
 app.disable('x-powered-by');
+app.use(['/admin','/account','/app'],(_req,res,next)=>{
+  res.set('X-Robots-Tag','noindex');
+  next();
+});
 app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -67,6 +72,7 @@ app.use((req, _res, next) => {
 app.use('/uploads', express.static(uploadDirectory, { maxAge: '7d', immutable: true, fallthrough: false }));
 app.use('/api', apiRouter);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
+publicContent(app);
 app.use(express.static(clientDirectory, { index: false }));
 app.use((req, res, next) => {
   if (req.method !== 'GET' || !req.accepts('html') || !existsSync(clientIndex)) return next();

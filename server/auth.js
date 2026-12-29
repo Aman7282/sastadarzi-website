@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import 'dotenv/config';
 import jwt from 'jsonwebtoken';
 import { pool, asyncRoute } from './db.js';
@@ -10,9 +11,24 @@ const cookieOptions = {
   path: '/',
 };
 
-export function setSessionCookie(res, user) {
-  const token = jwt.sign({ sub: String(user.id), role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
-  res.cookie(cookieName, token, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
+export async function setSessionCookie(res, user) {
+  const admin = user.role==='admin';
+  const seconds = admin ? 8*3600 : 7*86400;
+  const jti = randomUUID();
+  if (admin) {
+    await pool.query('DELETE FROM cms_sessions WHERE expires <= ?', [Date.now()]);
+    await pool.execute('INSERT INTO cms_sessions (id,admin_id,expires) VALUES (?,?,?)',[jti,user.id,Date.now()+seconds*1000]);
+  }
+  const token = jwt.sign({ sub:String(user.id),role:user.role,jti },process.env.JWT_SECRET,{expiresIn:seconds});
+  res.cookie(cookieName,token,{...cookieOptions,maxAge:seconds*1000});
+}
+
+export async function revokeAdmin(req) {
+  let token;
+  try {token=jwt.verify(req.cookies[cookieName],process.env.JWT_SECRET);} catch {return;}
+  if(token.role!=='admin'||!token.jti) return;
+  await pool.execute('DELETE FROM cms_sessions WHERE id=? AND admin_id=?',[token.jti,token.sub]);
+  req.cmsActor='Admin #'+token.sub;
 }
 
 export function clearSessionCookie(res) {
@@ -43,9 +59,9 @@ export const requireAuth = asyncRoute(async (req, res, next) => {
   }
   const [accounts] = await pool.execute(
     isAdmin
-      ? 'SELECT id, name, email FROM shop_admins WHERE id = ?'
+      ? 'SELECT a.id,a.name,a.email FROM shop_admins a JOIN cms_sessions s ON a.id=s.admin_id WHERE a.id=? AND s.id=? AND s.expires>?'
       : 'SELECT id, name, email, phone, city FROM users WHERE id = ?',
-    [payload.sub],
+    isAdmin?[payload.sub,payload.jti || "",Date.now()]:[payload.sub],
   );
   if (!accounts.length) {
     clearSessionCookie(res);

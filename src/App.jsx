@@ -1,3 +1,4 @@
+import ContactPage from './pages/ContactPage';
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
@@ -79,7 +80,7 @@ export default function App() {
           <Route path="/blog" element={<Navigate to="/blog-ladies-tailoring-tips-lahore" replace />} />
           <Route path="/appointment" element={<Navigate to="/book-ladies-tailor-appointment-lahore" replace />} />
           <Route path="/book-appointment" element={<Navigate to="/book-ladies-tailor-appointment-lahore" replace />} />
-          <Route path="/contact" element={<Navigate to="/book-ladies-tailor-appointment-lahore" replace />} />
+          <Route path="/contact" element={<ContactPage />} />
 
           {/* Fallback to Home */}
           <Route path="*" element={<Navigate to="/" replace />} />

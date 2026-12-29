@@ -1,3 +1,5 @@
+import ContentHead from '../components/ContentHead';
+import {parseDetails} from '../../shared/content';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Minus, Plus, ShoppingBag } from 'lucide-react';
@@ -41,6 +43,7 @@ export default function ProductPage() {
     );
   }
 
+  const d=parseDetails(product.details);
   const images = listValue(product.images);
   const sizes = listValue(product.sizes);
   const addItem = () => {
@@ -60,12 +63,13 @@ export default function ProductPage() {
 
   return (
     <div className="min-h-screen bg-[#f7f5ef] text-gray-900 pt-28 pb-20">
+      <ContentHead item={product} />
       <div className="max-w-6xl mx-auto px-6">
         <Link to="/shop" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-black"><ArrowLeft className="w-4 h-4" /> Back to shop</Link>
         <div className="grid md:grid-cols-2 gap-10 lg:gap-16 mt-7">
           <div className="space-y-4">
             <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-gray-200">
-              {images[0] ? <img src={images[0]} alt={product.name} className="w-full h-full object-cover" /> : <div className="h-full flex items-center justify-center text-gray-400"><ShoppingBag className="w-16 h-16" /></div>}
+              {images[0] ? <img src={images[0]} alt={d.alt || product.name} className="w-full h-full object-cover" /> : <div className="h-full flex items-center justify-center text-gray-400"><ShoppingBag className="w-16 h-16" /></div>}
             </div>
             {images.length > 1 && <div className="grid grid-cols-4 gap-3">{images.slice(1).map((image) => <img key={image} src={image} alt="" className="aspect-square object-cover rounded-lg border border-gray-200" />)}</div>}
           </div>
@@ -78,6 +82,10 @@ export default function ProductPage() {
             </p>
             <p className={`mt-2 text-sm ${product.stock > 0 ? 'text-green-700' : 'text-red-700'}`}>{product.stock > 0 ? `${product.stock} in stock` : 'Currently out of stock'}</p>
             <p className="mt-7 text-gray-600 leading-7 whitespace-pre-line">{product.description}</p>
+            <dl className="mt-5 text-sm divide-y divide-stone-200">
+              {Object.entries({SKU:product.sku,Brand:d.brand,Material:d.material,Colour:d.color,Fit:d.fit,MPN:d.mpn,Care:d.care,Delivery:d.delivery,Returns:d.returns}).filter(([,v])=>v).map(([k,v])=>
+                <div key={k} className="grid grid-cols-3 py-3 gap-3"><dt className="font-semibold">{k}</dt><dd className="col-span-2 whitespace-pre-line">{v}</dd></div>)}
+            </dl>
 
             {sizes.length > 0 && (
               <fieldset className="mt-8">

@@ -4,6 +4,7 @@ import { Mail, Phone, MapPin } from 'lucide-react';
 
 export default function Footer() {
   const quickLinks = [
+    { label: 'Contact us', path: '/contact' },
     { label: 'Tailoring Services', path: '/services' },
     { label: 'Custom Stitching', path: '/services/custom-stitching-lahore' },
     { label: 'Ladies Alterations', path: '/services/ladies-alteration-lahore' },

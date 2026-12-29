@@ -1,7 +1,9 @@
+import {cmsRoutes,details} from './cms.js';
+import {revokeAdmin} from './auth.js';
 import { registerCustomer } from './registration.js';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -12,6 +14,7 @@ import { pool, asyncRoute } from './db.js';
 import { clearSessionCookie, requireAdmin, requireAuth, setSessionCookie } from './auth.js';
 
 const router = express.Router();
+cmsRoutes(router);
 const uploadDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'uploads');
 const statuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
 const imageTypes = new Map([
@@ -155,7 +158,7 @@ router.get('/health', (_req, res) => res.json({ status: 'ok' }));
 router.post('/auth/register', authRateLimit, asyncRoute(async (req, res) => {
   const {user,error,status} = await registerCustomer(req.body);
   if (error) return res.status(status || 400).json({error});
-  setSessionCookie(res,user);
+  await setSessionCookie(res,user);
   res.status(201).json({user});
 }));
 
@@ -168,9 +171,10 @@ router.post('/auth/login', authRateLimit, asyncRoute(async (req, res) => {
     'SELECT id, name, email, password_hash FROM shop_admins WHERE email = ?',
     [email],
   );
+  if (admins.length) req.cmsActor=admins[0].email;
   if (admins.length && await bcrypt.compare(password, admins[0].password_hash)) {
     const user = { id: admins[0].id, name: admins[0].name, email: admins[0].email, role: 'admin' };
-    setSessionCookie(res, user);
+    await setSessionCookie(res, user);
     return res.json({ user });
   }
 
@@ -185,11 +189,12 @@ router.post('/auth/login', authRateLimit, asyncRoute(async (req, res) => {
     return res.status(401).json({ error: 'Email or password is incorrect.' });
   }
   const user = { id: users[0].id, name: users[0].name, email: users[0].email, phone: users[0].phone, city: users[0].city, role: 'customer' };
-  setSessionCookie(res, user);
+  await setSessionCookie(res, user);
   res.json({ user });
 }));
 
-router.post('/auth/logout', (_req, res) => {
+router.post('/auth/logout', async (req, res) => {
+  await revokeAdmin(req);
   clearSessionCookie(res);
   res.json({ message: 'Signed out.' });
 });
@@ -216,7 +221,7 @@ router.get('/products', asyncRoute(async (req, res) => {
     values.push(search, search);
   }
   const [products] = await pool.execute(
-    `SELECT p.id, p.name, p.slug, p.sku, p.description, p.price, p.compare_at_price AS compareAtPrice, p.stock, p.sizes, p.images, p.featured, c.name AS categoryName, c.slug AS categorySlug FROM shop_products p LEFT JOIN shop_categories c ON c.id = p.category_id WHERE ${conditions.join(' AND ')} ORDER BY p.featured DESC, p.created_at DESC LIMIT 100`,
+    `SELECT p.details, p.id, p.name, p.slug, p.sku, p.description, p.price, p.compare_at_price AS compareAtPrice, p.stock, p.sizes, p.images, p.featured, c.name AS categoryName, c.slug AS categorySlug FROM shop_products p LEFT JOIN shop_categories c ON c.id = p.category_id WHERE ${conditions.join(' AND ')} ORDER BY p.featured DESC, p.created_at DESC LIMIT 100`,
     values,
   );
   res.json({ products });
@@ -224,7 +229,7 @@ router.get('/products', asyncRoute(async (req, res) => {
 
 router.get('/products/:slug', asyncRoute(async (req, res) => {
   const [products] = await pool.execute(
-    'SELECT p.id, p.name, p.slug, p.sku, p.description, p.price, p.compare_at_price AS compareAtPrice, p.stock, p.sizes, p.images, p.featured, c.name AS categoryName, c.slug AS categorySlug FROM shop_products p LEFT JOIN shop_categories c ON c.id = p.category_id WHERE p.slug = ? AND p.active = 1 LIMIT 1',
+    'SELECT p.details, p.id, p.name, p.slug, p.sku, p.description, p.price, p.compare_at_price AS compareAtPrice, p.stock, p.sizes, p.images, p.featured, c.name AS categoryName, c.slug AS categorySlug FROM shop_products p LEFT JOIN shop_categories c ON c.id = p.category_id WHERE p.slug = ? AND p.active = 1 LIMIT 1',
     [req.params.slug],
   );
   if (!products.length) return res.status(404).json({ error: 'Product not found.' });
@@ -233,14 +238,14 @@ router.get('/products/:slug', asyncRoute(async (req, res) => {
 
 router.get('/blog', asyncRoute(async (_req, res) => {
   const [posts] = await pool.execute(
-    "SELECT id, title, slug, excerpt, body, category, author, image_url AS imageUrl, published_at AS publishedAt FROM shop_blog_posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 100",
+    "SELECT details, updated_at AS updatedAt, id, title, slug, excerpt, body, category, author, image_url AS imageUrl, published_at AS publishedAt FROM shop_blog_posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 100",
   );
   res.json({ posts });
 }));
 
 router.get('/blog/:slug', asyncRoute(async (req, res) => {
   const [posts] = await pool.execute(
-    "SELECT id, title, slug, excerpt, body, category, author, image_url AS imageUrl, published_at AS publishedAt FROM shop_blog_posts WHERE slug = ? AND status = 'published' LIMIT 1",
+    "SELECT details, updated_at AS updatedAt, id, title, slug, excerpt, body, category, author, image_url AS imageUrl, published_at AS publishedAt FROM shop_blog_posts WHERE slug = ? AND status = 'published' LIMIT 1",
     [req.params.slug],
   );
   if (!posts.length) return res.status(404).json({ error: 'Article not found.' });
@@ -362,7 +367,7 @@ router.get('/orders', requireAuth, asyncRoute(async (req, res) => {
 
 router.get('/admin/summary', requireAuth, requireAdmin, asyncRoute(async (_req, res) => {
   const [rows] = await pool.query(
-    "SELECT (SELECT COUNT(*) FROM shop_products WHERE active = 1) AS products, (SELECT COUNT(*) FROM shop_categories WHERE active = 1) AS categories, (SELECT COUNT(*) FROM shop_orders WHERE status IN ('pending', 'confirmed', 'processing')) AS openOrders, (SELECT COUNT(*) FROM shop_blog_posts WHERE status = 'published') AS publishedPosts",
+    "SELECT (SELECT COUNT(*) FROM cms_inquiries WHERE status='new') AS newInquiries, (SELECT COUNT(*) FROM shop_products WHERE active = 1) AS products, (SELECT COUNT(*) FROM shop_categories WHERE active = 1) AS categories, (SELECT COUNT(*) FROM shop_orders WHERE status IN ('pending', 'confirmed', 'processing')) AS openOrders, (SELECT COUNT(*) FROM shop_blog_posts WHERE status = 'published') AS publishedPosts",
   );
   res.json({ summary: rows[0] });
 }));
@@ -370,16 +375,28 @@ router.get('/admin/summary', requireAuth, requireAdmin, asyncRoute(async (_req, 
 router.get('/admin/upload', (_req, res) => res.status(405).json({ error: 'Use POST to upload an image.' }));
 
 router.post('/admin/upload', requireAuth, requireAdmin, (req, res, next) => {
-  upload.single('image')(req, res, (error) => {
+  upload.single('image')(req, res, async (error) => {
     if (error) return next(error);
     if (!req.file) return res.status(400).json({ error: 'Choose an image to upload.' });
+    try {
+      const bytes=await readFile(req.file.path);
+      const type=req.file.mimetype;
+      const valid=type==='image/png'?bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a':
+        type==='image/jpeg'?bytes.subarray(0,3).toString('hex')==='ffd8ff':
+        type==='image/webp'?bytes.toString('ascii',0,4)==='RIFF' && bytes.toString('ascii',8,12)==='WEBP':
+        ['ftypavif','ftypavis'].includes(bytes.toString('ascii',4,12));
+      if(!valid) {
+        await unlink(req.file.path);
+        return res.status(400).json({error:'The file does not match the selected image format.'});
+      }
+    } catch(err) {return next(err);}
     res.status(201).json({ imageUrl: `/uploads/${req.file.filename}` });
   });
 });
 
 router.get('/admin/products', requireAuth, requireAdmin, asyncRoute(async (_req, res) => {
   const [products] = await pool.execute(
-    'SELECT id, category_id AS categoryId, name, slug, sku, description, price, compare_at_price AS compareAtPrice, stock, sizes, images, featured, active FROM shop_products ORDER BY created_at DESC',
+    'SELECT details, id, category_id AS categoryId, name, slug, sku, description, price, compare_at_price AS compareAtPrice, stock, sizes, images, featured, active FROM shop_products ORDER BY created_at DESC',
   );
   res.json({ products });
 }));
@@ -388,8 +405,8 @@ router.post('/admin/products', requireAuth, requireAdmin, asyncRoute(async (req,
   const product = productInput(req.body);
   await ensureCategoryExists(product.categoryId);
   const [result] = await pool.execute(
-    'INSERT INTO shop_products (category_id, name, slug, sku, description, price, compare_at_price, stock, sizes, images, featured, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [product.categoryId, product.name, product.slug, product.sku, product.description, product.price, product.compareAtPrice, product.stock, JSON.stringify(product.sizes), JSON.stringify(product.images), product.featured, product.active],
+    'INSERT INTO shop_products (details, category_id, name, slug, sku, description, price, compare_at_price, stock, sizes, images, featured, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [details(req.body), product.categoryId, product.name, product.slug, product.sku, product.description, product.price, product.compareAtPrice, product.stock, JSON.stringify(product.sizes), JSON.stringify(product.images), product.featured, product.active],
   );
   res.status(201).json({ product: { id: result.insertId, ...product } });
 }));
@@ -400,8 +417,8 @@ router.put('/admin/products/:id', requireAuth, requireAdmin, asyncRoute(async (r
   const product = productInput(req.body);
   await ensureCategoryExists(product.categoryId);
   const [result] = await pool.execute(
-    'UPDATE shop_products SET category_id = ?, name = ?, slug = ?, sku = ?, description = ?, price = ?, compare_at_price = ?, stock = ?, sizes = ?, images = ?, featured = ?, active = ? WHERE id = ?',
-    [product.categoryId, product.name, product.slug, product.sku, product.description, product.price, product.compareAtPrice, product.stock, JSON.stringify(product.sizes), JSON.stringify(product.images), product.featured, product.active, id],
+    'UPDATE shop_products SET details=?, category_id = ?, name = ?, slug = ?, sku = ?, description = ?, price = ?, compare_at_price = ?, stock = ?, sizes = ?, images = ?, featured = ?, active = ? WHERE id = ?',
+    [details(req.body), product.categoryId, product.name, product.slug, product.sku, product.description, product.price, product.compareAtPrice, product.stock, JSON.stringify(product.sizes), JSON.stringify(product.images), product.featured, product.active, id],
   );
   if (!result.affectedRows) return res.status(404).json({ error: 'Product not found.' });
   res.json({ product: { id, ...product } });
@@ -459,7 +476,7 @@ router.delete('/admin/categories/:id', requireAuth, requireAdmin, asyncRoute(asy
 
 router.get('/admin/blog', requireAuth, requireAdmin, asyncRoute(async (_req, res) => {
   const [posts] = await pool.execute(
-    'SELECT id, title, slug, excerpt, body, category, author, image_url AS imageUrl, status, published_at AS publishedAt, created_at AS createdAt FROM shop_blog_posts ORDER BY updated_at DESC',
+    'SELECT details, updated_at AS updatedAt, id, title, slug, excerpt, body, category, author, image_url AS imageUrl, status, published_at AS publishedAt, created_at AS createdAt FROM shop_blog_posts ORDER BY updated_at DESC',
   );
   res.json({ posts });
 }));
@@ -467,8 +484,8 @@ router.get('/admin/blog', requireAuth, requireAdmin, asyncRoute(async (_req, res
 router.post('/admin/blog', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const post = blogInput(req.body);
   const [result] = await pool.execute(
-    'INSERT INTO shop_blog_posts (title, slug, excerpt, body, category, author, image_url, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [post.title, post.slug, post.excerpt, post.body, post.category, post.author, post.imageUrl, post.status, post.status === 'published' ? new Date() : null],
+    'INSERT INTO shop_blog_posts (details, title, slug, excerpt, body, category, author, image_url, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [details(req.body), post.title, post.slug, post.excerpt, post.body, post.category, post.author, post.imageUrl, post.status, post.status === 'published' ? new Date() : null],
   );
   res.status(201).json({ post: { id: result.insertId, ...post } });
 }));
@@ -478,8 +495,8 @@ router.put('/admin/blog/:id', requireAuth, requireAdmin, asyncRoute(async (req, 
   if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid article ID.' });
   const post = blogInput(req.body);
   const [result] = await pool.execute(
-    "UPDATE shop_blog_posts SET title = ?, slug = ?, excerpt = ?, body = ?, category = ?, author = ?, image_url = ?, status = ?, published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, CURRENT_TIMESTAMP) ELSE NULL END WHERE id = ?",
-    [post.title, post.slug, post.excerpt, post.body, post.category, post.author, post.imageUrl, post.status, post.status, id],
+    "UPDATE shop_blog_posts SET details=?, title = ?, slug = ?, excerpt = ?, body = ?, category = ?, author = ?, image_url = ?, status = ?, published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, CURRENT_TIMESTAMP) ELSE NULL END WHERE id = ?",
+    [details(req.body), post.title, post.slug, post.excerpt, post.body, post.category, post.author, post.imageUrl, post.status, post.status, id],
   );
   if (!result.affectedRows) return res.status(404).json({ error: 'Article not found.' });
   res.json({ post: { id, ...post } });

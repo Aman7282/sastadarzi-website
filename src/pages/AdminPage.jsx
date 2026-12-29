@@ -1,11 +1,15 @@
+import CmsFields from '../components/CmsFields';
+import CmsInbox from '../components/CmsInbox';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, LayoutDashboard, Package, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
+import { Inbox, History, FileText, LayoutDashboard, Package, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
 import { api, listValue } from '../shop/api';
 import { useShop } from '../shop/useShop';
 import { formatPrice } from '../shop/format';
 
 const TABS = [
+  {id:'inbox',label:'Requests',icon:Inbox},
+  {id:'activity',label:'Activity',icon:History},
   { id: 'products', label: 'Products', icon: Package },
   { id: 'categories', label: 'Categories', icon: LayoutDashboard },
   { id: 'orders', label: 'Orders', icon: ShoppingBag },
@@ -75,7 +79,7 @@ function AdminLogin() {
 }
 
 export default function AdminPage() {
-  const { user, authLoading } = useShop();
+  const { user, authLoading, signOut } = useShop();
   const [tab, setTab] = useState('products');
   const [summary, setSummary] = useState(null);
   const [products, setProducts] = useState([]);
@@ -146,10 +150,9 @@ export default function AdminPage() {
   const saveProduct = async (event) => {
     event.preventDefault();
     await perform(async () => {
-      const imageUrl = await uploadImage(productImage);
-      const images = imageUrl
-        ? [imageUrl, ...productForm.images.slice(1)].slice(0, 8)
-        : productForm.images;
+      const images = [...productForm.images];
+      if (images.length + (productImage?.length || 0) > 8) throw new Error('Choose at most eight images in total.');
+      for (const file of productImage || []) images.push(await uploadImage(file));
       const payload = {
         ...productForm,
         slug: productForm.slug || slugFrom(productForm.name),
@@ -174,6 +177,7 @@ export default function AdminPage() {
     setEditingProduct(product.id);
     setProductImage(null);
     setProductForm({
+      details:product.details,
       name: product.name,
       slug: product.slug,
       sku: product.sku,
@@ -237,6 +241,7 @@ export default function AdminPage() {
     setEditingPost(post.id);
     setPostImage(null);
     setPostForm({
+      details:post.details, publishedAt:post.publishedAt, updatedAt:post.updatedAt,
       title: post.title,
       slug: post.slug,
       excerpt: post.excerpt,
@@ -266,8 +271,9 @@ export default function AdminPage() {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-[#9b7713] font-bold">SastaDarzi back office</p>
-            <h1 className="mt-2 text-3xl md:text-4xl font-bold font-serif">Store dashboard</h1>
+            <h1 className="mt-2 text-3xl md:text-4xl font-bold font-serif">Website dashboard</h1>
             <p className="mt-2 text-sm text-gray-500">Signed in as {user.email}</p>
+            <button className="mt-2 underline text-sm" onClick={()=>signOut().catch(e=>setError(e.message))}>Sign out</button>
           </div>
           <button type="button" onClick={() => { setError(''); loadData().catch((requestError) => setError(requestError.message)); }} disabled={loading} className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold hover:border-[#D4AF37]">{loading ? 'Refreshing...' : 'Refresh data'}</button>
         </div>
@@ -289,11 +295,12 @@ export default function AdminPage() {
         <div className="mt-8 flex gap-2 overflow-x-auto border-b border-gray-300">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => setTab(id)} className={`shrink-0 flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 ${tab === id ? 'border-[#D4AF37] text-[#80600b]' : 'border-transparent text-gray-500 hover:text-gray-900'}`}>
-              <Icon className="w-4 h-4" /> {label}
+              <Icon className="w-4 h-4" /> {label}{id==='inbox' && summary?.newInquiries>0 && <span className="rounded-full bg-black text-white px-2">{summary.newInquiries}</span>}
             </button>
           ))}
         </div>
 
+        {(tab==='inbox'||tab==='activity') && <CmsInbox key={tab} activity={tab==='activity'} changed={()=>loadData().catch(e=>setError(e.message))}/>}
         {tab === 'products' && (
           <div className="grid xl:grid-cols-[420px_1fr] gap-6 mt-6 items-start">
             <form onSubmit={saveProduct} className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
@@ -311,13 +318,19 @@ export default function AdminPage() {
                 <FormField label="Stock"><TextInput required type="number" min="0" step="1" value={productForm.stock} onChange={(event) => setProductForm({ ...productForm, stock: event.target.value })} /></FormField>
               </div>
               <FormField label="Sizes (comma separated)"><TextInput value={productForm.sizes} onChange={(event) => setProductForm({ ...productForm, sizes: event.target.value })} placeholder="S, M, L, XL" /></FormField>
-              <FormField label="Product image (JPG, PNG, WebP, AVIF; max 5 MB)">
-                <TextInput type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setProductImage(event.target.files?.[0] || null)} />
+              <CmsFields form={productForm} setForm={setProductForm} slug={slugFrom(productForm.name)} />
+              <FormField label="Gallery ? up to 8 images, 5 MB each">
+                <TextInput key={String(editingProduct)+String(productImage===null)} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setProductImage(Array.from(event.target.files || []))} />
               </FormField>
-              {productForm.images.length > 0 && <p className="text-xs text-gray-500">Current images: {productForm.images.length}. Upload a new cover image to replace the first image.</p>}
+              {productImage?.length>0 && <p className="text-sm">{productImage.length} selected for upload on save.</p>}
+              <div className="grid grid-cols-2 gap-3">{productForm.images.map((src,i)=><div key={src+i}>
+                <img src={src} alt="" className="h-28 w-full rounded-xl object-cover" />
+                <button type="button" className="text-xs font-semibold mr-2" disabled={!i} onClick={()=>setProductForm({...productForm,images:[src,...productForm.images.filter((_,n)=>n!==i)]})}>{i?'Use as cover':'Cover'}</button>
+                <button type="button" className="text-xs text-red-800" onClick={()=>setProductForm({...productForm,images:productForm.images.filter((_,n)=>n!==i)})}>Remove</button>
+              </div>)}</div>
               <div className="flex gap-5">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={productForm.featured} onChange={(event) => setProductForm({ ...productForm, featured: event.target.checked })} /> Featured</label>
-                {editingProduct && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={productForm.active} onChange={(event) => setProductForm({ ...productForm, active: event.target.checked })} /> Visible in shop</label>}
+                {<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={productForm.active} onChange={(event) => setProductForm({ ...productForm, active: event.target.checked })} /> Visible in shop</label>}
               </div>
               <button disabled={saving} className="w-full rounded-lg bg-[#D4AF37] py-3 text-sm font-bold text-black disabled:opacity-60">{saving ? 'Saving...' : editingProduct ? 'Save product' : 'Add product'}</button>
             </form>
@@ -396,13 +409,14 @@ export default function AdminPage() {
               <FormField label="Title"><TextInput required minLength={3} maxLength={200} value={postForm.title} onChange={(event) => setPostForm({ ...postForm, title: event.target.value })} /></FormField>
               <FormField label="URL slug (optional)"><TextInput value={postForm.slug} onChange={(event) => setPostForm({ ...postForm, slug: event.target.value })} placeholder={slugFrom(postForm.title) || 'article-title'} /></FormField>
               <FormField label="Short excerpt"><TextArea required maxLength={500} rows="2" value={postForm.excerpt} onChange={(event) => setPostForm({ ...postForm, excerpt: event.target.value })} /></FormField>
-              <FormField label="Article content (plain text)"><TextArea required maxLength={50000} rows="10" value={postForm.body} onChange={(event) => setPostForm({ ...postForm, body: event.target.value })} /></FormField>
+              <FormField label="Article content ? use ## for headings and - for list items"><TextArea required maxLength={50000} rows="10" value={postForm.body} onChange={(event) => setPostForm({ ...postForm, body: event.target.value })} /></FormField>
               <div className="grid grid-cols-2 gap-3">
                 <FormField label="Category"><TextInput value={postForm.category} onChange={(event) => setPostForm({ ...postForm, category: event.target.value })} /></FormField>
                 <FormField label="Author"><TextInput value={postForm.author} onChange={(event) => setPostForm({ ...postForm, author: event.target.value })} /></FormField>
               </div>
               <FormField label="Cover image (max 5 MB)"><TextInput type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setPostImage(event.target.files?.[0] || null)} /></FormField>
-              {postForm.imageUrl && !postImage && <p className="text-xs text-gray-500">Current cover image: {postForm.imageUrl}</p>}
+              {postForm.imageUrl && !postImage && <p className="text-xs text-gray-500">Current cover image <img src={postForm.imageUrl} className="mt-2 w-36 rounded-lg" alt="" /></p>}
+              <CmsFields article form={postForm} setForm={setPostForm} slug={slugFrom(postForm.title)} />
               <FormField label="Publication status">
                 <select value={postForm.status} onChange={(event) => setPostForm({ ...postForm, status: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"><option value="draft">Draft</option><option value="published">Published</option></select>
               </FormField>

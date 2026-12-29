@@ -31,3 +31,11 @@ Use a disposable local database named sd_local and set DB_HOST to 127.0.0.1. Con
 Both signup forms use the shared component in shared/SignupCaptcha.jsx and fetch /app/signup-captcha. Install dependencies from the root lockfile and create signup_challenges from server/schema.sql before restarting the server. Apply the schema with an account that can create tables. No third-party CAPTCHA keys or email sending are required.
 
 Each challenge permits one attempt within five minutes. The website and portal share a signup limit of ten requests per IP in fifteen minutes per Node process. The CAPTCHA limits automated registrations but does not prove identity or inbox ownership. Existing users remain unchanged. Keep rate limiting and proxy settings aligned with the hosting configuration.
+
+## Website CMS
+
+The website server needs shared/content.js, dist, server and portal/server. Run ensureCms from server/cmsSchema.js with a database account allowed to create tables and add columns before restarting an existing deployment. New installations invoke it during npm run db:setup. Keep the login cookie private. Administrators must sign in again after upgrading to the eight-hour session model.
+
+Use /admin to manage products, articles and customer requests. The Requests tab includes new contact, shop visit and pickup submissions. Opening a request reveals contact details, status and private notes. Activity lists the latest 150 recorded events including CMS login attempts, changes, requests access and explicit sign-outs. The database stores older entries until an operator removes them. Protect backups of these records and set a retention schedule appropriate for the business.
+
+SEO fields default to visible page content. Use canonical overrides only for duplicate content. Published article and active product metadata are inserted by Express and updated during React navigation. A noindex flag excludes an entry from the generated sitemap. Schema fields describe the item and do not guarantee search placement. For a disposable local database use node --test server/cms.test.js server/integration.test.js with the same environment described above.

@@ -1,3 +1,4 @@
+import {ensureCms} from './cmsSchema.js';
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import mysql from 'mysql2/promise';
@@ -32,6 +33,7 @@ try {
   });
   const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
   await connection.query(schema);
+  await ensureCms(connection);
 
   const [existing] = await connection.execute('SELECT id FROM shop_admins WHERE email = ?', [email]);
   if (!existing.length) {

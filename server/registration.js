@@ -18,7 +18,7 @@ export async function issueCaptcha(_req, res) {
   res.set('Cache-Control','no-store').json({id,image:'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')});
 }
 
-async function consume({captchaId, captchaAnswer}) {
+export async function consume({captchaId, captchaAnswer}) {
   if (typeof captchaId !== 'string' || !/^[a-f0-9-]{36}$/.test(captchaId)) return false;
   const [[row]] = await pool.execute('SELECT solution,expires FROM signup_challenges WHERE id=?',[captchaId]);
   if (!row) return false;

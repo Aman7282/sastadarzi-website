@@ -1,3 +1,5 @@
+import {api} from '../shop/api';
+import SignupCaptcha from '../../shared/SignupCaptcha';
 import React, { useState } from 'react';
 import emailjs from '@emailjs/browser';
 import { EMAILJS_CONFIG } from '../emailjsConfig';
@@ -34,7 +36,9 @@ export default function AppointmentPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading]     = useState(false);
   const [emailError, setEmailError] = useState(false);
-  const [refId] = useState(`SD-${Math.floor(Math.random() * 90000) + 10000}`);
+  const [refId,setRefId] = useState('');
+  const [requestError,setRequestError]=useState('');
+  const [challenge,reload]=useState(0);
 
   const handleChange = (e) =>
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -62,8 +66,26 @@ export default function AppointmentPage() {
     setLoading(true);
     setEmailError(false);
 
+    setRequestError('');
+    const fields=new FormData(e.currentTarget);
+    let reference;
+    try {
+      const result=await api('/inquiries',{method:'POST',body:JSON.stringify({
+        ...formData,kind:serviceMode,
+        pickupAddress:serviceMode==='home'?formData.pickupAddress:'',
+        sector:serviceMode==='home'?formData.sector:'',
+        captchaId:fields.get('captchaId'),captchaAnswer:fields.get('captchaAnswer')
+      })});
+      reference=result.reference;
+      setRefId(reference);
+    } catch(err) {
+      setRequestError(err.message);
+      setLoading(false);
+      reload(n=>n+1);
+      return;
+    }
     const params = {
-      reference_id:     refId,
+      reference_id:     reference,
       client_name:      formData.fullName,
       client_phone:     formData.phone,
       client_email:     formData.email,
@@ -79,7 +101,7 @@ export default function AppointmentPage() {
     try {
       await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.ADMIN_TEMPLATE_ID,
         { ...params, to_email: EMAILJS_CONFIG.ADMIN_EMAIL }, EMAILJS_CONFIG.PUBLIC_KEY);
-      await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.USER_TEMPLATE_ID,
+      if(formData.email) await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.USER_TEMPLATE_ID,
         { ...params, to_email: formData.email }, EMAILJS_CONFIG.PUBLIC_KEY);
       setLoading(false);
       setSubmitted(true);
@@ -107,7 +129,7 @@ export default function AppointmentPage() {
           </div>
 
           {/* email status */}
-          {emailError ? (
+          {!formData.email ? null : emailError ? (
             <div className="p-3 bg-amber-500/10 border border-amber-500/40 rounded-xl text-xs text-amber-200 flex items-start gap-2 text-left">
               <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>Email could not be sent automatically. Please confirm via WhatsApp below.</span>
@@ -437,7 +459,8 @@ export default function AppointmentPage() {
               />
             </div>
 
-            {/* Submit */}
+            <SignupCaptcha key={challenge}/>
+            {requestError && <p role="alert" className="text-red-300">{requestError}</p>}
             <button
               type="submit"
               disabled={loading}
